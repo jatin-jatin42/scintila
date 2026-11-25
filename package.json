@@ -1,0 +1,19 @@
+{
+  "name": "scintila",
+  "version": "0.1.0",
+  "private": true,
+  "description": "L7 WebSocket & GraphQL Subscription Chaos Proxy & Observability Engine",
+  "scripts": {
+    "dev": "pnpm --dir frontend dev",
+    "dev:backend": "cd backend && source .venv/bin/activate && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 1",
+    "dev:frontend": "pnpm --dir frontend dev",
+    "subscribe": "node scripts/subscribe.mjs",
+    "build": "pnpm --dir frontend build",
+    "start": "pnpm --dir frontend start",
+    "lint": "pnpm --dir frontend lint",
+    "test:backend": "./backend/.venv/bin/pytest backend/tests/ -v",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:build": "docker compose build"
+  }
+}
