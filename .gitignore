@@ -47,6 +47,7 @@ wheels/
 
 # Python Testing, Linting & Coverage
 .cache
+*.tsbuildinfo
 .pytest_cache/
 .coverage
 .coverage.*
