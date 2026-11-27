@@ -57,8 +57,8 @@ export function ChaosWorkbench({
       desc: "Mutates raw frame bytes to verify client deserialization resilience.",
     },
     zombie: {
-      title: "TCP ZOMBIE HANG",
-      desc: "Simulates dead half-open TCP connection by suppressing upstream responses.",
+      title: "SILENT CONNECTION BLACKHOLE",
+      desc: "Stops forwarding traffic silently without closing sockets to test client keepalive timeouts.",
     },
     heartbeat_drop: {
       title: "HEARTBEAT SUPPRESSION",
@@ -232,7 +232,7 @@ export function ChaosWorkbench({
             <div className="p-3 rounded-[2px] bg-[#1e1e1e] border border-[#2d2d2d] space-y-2">
               <div className="flex items-center justify-between text-[11px]">
                 <label className="text-[#cccccc] font-medium uppercase text-[10px]">
-                  {action === "delay" ? "Injection Delay" : "TCP Half-Open Hang Duration"}
+                  {action === "delay" ? "Injection Delay" : "Blackhole Hold Duration"}
                 </label>
                 <span className="text-[#9cdcfe] font-bold tabular-nums">{durationMs} ms</span>
               </div>

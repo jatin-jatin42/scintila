@@ -28,31 +28,36 @@ export function StreamMetricsBar({ frames, isPaused }: StreamMetricsBarProps) {
     const bucketsC2S = new Array(25).fill(0);
     const bucketsS2C = new Array(25).fill(0);
 
-    // Latency calculation: find latest ping & pong
-    let latestPingTime: number | null = null;
-    let latestPongTime: number | null = null;
+    // Latency calculation: correlate PONG with matching preceding PING in same session & opposite direction
     let rttMs: number | null = null;
+    for (let i = 0; i < frames.length; i++) {
+      const pong = frames[i];
+      if (pong.opcode !== Opcode.PONG) continue;
+      const tPong = new Date(pong.timestamp).getTime();
+      const pongPayload = pong.payload_text || "";
+
+      for (let j = i + 1; j < frames.length; j++) {
+        const ping = frames[j];
+        if (
+          ping.opcode === Opcode.PING &&
+          ping.session_id === pong.session_id &&
+          ping.direction !== pong.direction &&
+          (ping.payload_text || "") === pongPayload
+        ) {
+          const delta = tPong - new Date(ping.timestamp).getTime();
+          if (delta >= 0 && delta <= 60000) {
+            rttMs = delta;
+          }
+          break;
+        }
+      }
+      if (rttMs !== null) break;
+    }
 
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
       const t = new Date(f.timestamp).getTime();
       const age = now - t;
-
-      // Heartbeat RTT detection
-      if (f.opcode === Opcode.PING && latestPingTime === null) {
-        latestPingTime = t;
-      }
-      if (f.opcode === Opcode.PONG && latestPongTime === null) {
-        latestPongTime = t;
-      }
-      if (
-        rttMs === null &&
-        latestPingTime !== null &&
-        latestPongTime !== null &&
-        latestPongTime >= latestPingTime
-      ) {
-        rttMs = latestPongTime - latestPingTime;
-      }
 
       // Inside window stats
       if (age >= 0 && age <= windowMs) {

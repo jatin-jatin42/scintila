@@ -11,8 +11,8 @@
 
 The primary goal is to provide engineering teams with a tool to:
 1. Observe, inspect, and diff duplex RFC 6455 WebSocket frames and GraphQL subscription lifecycles.
-2. Inject surgical chaos (latency, dropped frames, bit corruption, continuation fragmentation, and silent TCP half-open zombie drops).
-3. Record and replay deterministic stream sequences.
+2. Inject surgical chaos (latency, dropped frames, bit corruption, continuation fragmentation, and silent connection blackholes).
+3. PostgreSQL-backed session recording, historical playback + JSON/CSV export.
 4. Run an integrated **LangGraph AI Agent** that ingests real-time stream metrics to diagnose anomalies, reconnection loops, and latency degradation autonomously.
 
 ---
@@ -62,7 +62,7 @@ When generating code, designing components, or refactoring, all agents and contr
 │                    Control Plane Layer                      │
 │   FastAPI · Uvicorn · Pydantic v2                           │
 │   - Rule Management & Dynamic Chaos Pipeline configuration  │
-│   - Session persistence (SQLite WAL / In-memory RingBuffer) │
+│   - Session persistence (PostgreSQL 16 + In-memory RingBuffer) │
 │   - SSE broadcaster for frame telemetry                     │
 └──────────────────────────────┬──────────────────────────────┘
                                │ In-memory State / Queue
@@ -101,7 +101,7 @@ When generating code, designing components, or refactoring, all agents and contr
 - [ ] FastAPI REST API for session querying and control:
   - `GET /api/frames`: Paginated frame query with search filters.
   - `GET /api/events`: Server-Sent Events (SSE) live frame stream.
-- [ ] SQLite session recording and export.
+- [x] PostgreSQL session recording, playback, and JSON/CSV export.
 
 ### Phase 3: Chaos Injection Pipeline
 - [ ] Interception pipeline with rule matching (by direction, opcode, JSONPath filter on payload).

@@ -93,11 +93,11 @@ export function DiagnosticsWorkbench({ summary, onApplyPresetRule }: Diagnostics
       desc: "Drops 0x9 Ping and 0xA Pong control frames.",
     },
     {
-      name: "Half-Open TCP Zombie Connection",
+      name: "Silent Connection Blackhole",
       action: "zombie" as const,
       direction: "client_to_server" as const,
       duration_ms: 0,
-      desc: "Silent half-open TCP drop without FIN or Close frames.",
+      desc: "Blackholes frames silently without sending close frames to test client timeout recovery.",
     },
     {
       name: "Frame Fragmentation (128B Chunks)",

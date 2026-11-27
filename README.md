@@ -19,7 +19,9 @@ Modern web applications rely heavily on real-time protocols—WebSockets, GraphQ
 - Browser DevTools only display passive frame lists inside a single browser tab, drop logs on page reloads, and provide zero chaos testing capabilities.
 - L4 network proxies like Shopify Toxiproxy operate strictly at the TCP packet layer, remaining unaware of RFC 6455 WebSocket frames, message opcodes, or subscription semantics.
 
-**Scintila** is an L7 sidecar proxy purpose-built for WebSocket and GraphQL subscription workflows. It gives engineering teams full duplex frame observability, deterministic stream replay, surgical frame-level chaos injection, and an AI stream analysis engine powered by LangGraph to diagnose connection breakages and subscription race conditions.
+**Scintila** is a local L7 `ws://` sidecar proxy built for WebSocket and GraphQL subscription development workflows. It gives engineers full duplex frame observability, PostgreSQL-backed session recording with historical playback + JSON/CSV export, surgical frame-level chaos injection, and heuristic stream diagnostics to investigate connection breakages and latency drift locally.
+
+> **Scope Note:** Scintila is designed as a **local `ws://` development and debugging tool** operating over plain TCP `asyncio` sockets (without upstream `wss://` TLS termination).
 
 ---
 
@@ -41,7 +43,7 @@ Modern web applications rely heavily on real-time protocols—WebSockets, GraphQ
   <tr>
     <td width="50%">
       <strong>Sessions & Replay</strong><br/>
-      <sub>PostgreSQL-backed session history with deterministic frame playback and JSON/CSV export.</sub><br/><br/>
+      <sub>PostgreSQL-backed session recording, historical playback + JSON/CSV export.</sub><br/><br/>
       <img src="docs/img/v4/03-sessions-replay.png" alt="Sessions and Replay" width="100%" />
     </td>
     <td width="50%">
@@ -62,15 +64,15 @@ Modern web applications rely heavily on real-time protocols—WebSockets, GraphQ
 | **Deployment Mode** | **Docker Sidecar / Standalone** | Docker Sidecar | Interactive Desktop CLI/TUI | Browser Tab Only | Desktop GUI App |
 | **RFC 6455 Frame Inspection** | **Full (FIN, Opcode, Mask, Ext)** | ❌ Raw bytes only | ✅ Yes | ✅ Basic | ✅ Basic |
 | **L7 Chaos Injection** | **Surgical (per frame, opcode, payload)** | ❌ (TCP packet level only) | ⚠️ Requires Python scripts | ❌ No | ⚠️ Breakpoints only |
-| **Silent TCP Half-Open Drop** | **✅ Yes (Zombie simulation)** | ⚠️ TCP reset only | ❌ No | ❌ No | ❌ No |
+| **Silent Connection Blackhole** | **✅ Yes (Blackhole simulation)** | ⚠️ TCP reset only | ❌ No | ❌ No | ❌ No |
 | **GraphQL Subscription Decoders** | **Native (`graphql-transport-ws`)** | ❌ None | ❌ None | ❌ None | ❌ None |
-| **Deterministic Frame Replay** | **✅ Yes (Recorded session replay)** | ❌ No | ❌ No | ❌ No | ❌ No |
-| **AI Stream Diagnosis (LangGraph)**| **Native (Root-cause stream analysis)**| ❌ None | ❌ None | ❌ None | ❌ None |
+| **Session Recording & Playback** | **✅ Yes (PostgreSQL + JSON/CSV export)** | ❌ No | ⚠️ Flow dump | ❌ No | ⚠️ Export only |
+| **Stream Diagnostics** | **Built-in heuristic scanner** | ❌ None | ❌ None | ❌ None | ❌ None |
 
 ### Why Existing Tools Fall Short
 1. **L4 Proxies (Toxiproxy):** Toxiproxy can inject latency or drop TCP packets, but it cannot differentiate between a heartbeat `ping`, a GraphQL `subscribe` message, and a critical payload. It cannot execute rules like *"Delay the subscription ACK by 1.5s"* or *"Corrupt the JSON payload of event type `orderUpdated`"*.
 2. **mitmproxy:** While powerful for manual HTTP/WS debugging, mitmproxy is an interactive desktop/TUI tool with a heavy footprint. It is not designed to sit as a headless sidecar in automated CI/CD pipelines or local Docker Compose stacks.
-3. **Browser DevTools:** DevTools offer zero automated chaos testing, cannot simulate half-open network drops, and are completely blind to backend-to-backend WebSockets (microservices, event-driven bridges, worker feeds).
+3. **Browser DevTools:** DevTools offer zero automated chaos testing, cannot simulate silent connection blackholes, and are blind to backend-to-backend WebSockets.
 
 ---
 
@@ -83,22 +85,21 @@ Modern web applications rely heavily on real-time protocols—WebSockets, GraphQ
 
 ### 2. Surgical Chaos Injection Engine
 Inject real-world network failure conditions dynamically via REST API without restarting services:
-- **Jitter & Latency:** Add deterministic or randomized delay to specific frames matching payload filters.
-- **Silent Half-Open TCP Drop (Zombie Connections):** Stop packet forwarding without closing TCP sockets or sending WS close frames, exposing whether your client-side heartbeat timeouts recover properly.
+- **Jitter & Latency:** Add deterministic delay to matching frames to test client backpressure and timeouts.
+- **Silent Connection Blackhole (Zombie Connections):** Blackholes packet forwarding silently without closing sockets or sending WS close frames, exposing whether your client-side heartbeat timeouts recover properly.
 - **Frame Corruption:** Mutate JSON payloads or flip bytes to test client-side deserialization error handling.
 - **Heartbeat Sabotage:** Intercept and drop `Ping` or `Pong` frames to trigger client/server watchdog timeouts.
 - **Frame Fragmentation:** Chops large messages into multiple continuation frames (`0x0`) to verify client buffer assembly.
 
-### 3. Session Recording & Deterministic Replay
-- Records full duplex sessions into an in-memory ring buffer with optional SQLite export.
-- Re-fire an exact sequence of incoming or outgoing messages into your target service to reproduce edge cases without clicking through the UI.
+### 3. Session Recording, Playback & Export
+- PostgreSQL-backed session recording with an in-memory ring buffer, historical playback UI, and downloadable JSON/CSV export.
+- Stores sanitized frame telemetry, timestamps, inter-frame deltas, and decoded JSON structures for offline inspection.
 
-### 4. LangGraph Stream Intelligence
-- Background AI agent that monitors frame timelines for:
-  - Reconnect thrashing and exponential backoff failures.
-  - Heartbeat drift and silent deadlocks.
-  - Slow subscription acknowledgment latency.
-  - Anomaly detection in high-frequency streams.
+### 4. Heuristic Stream Diagnostics
+- Scans recent frame timelines in PostgreSQL and the ring buffer for:
+  - Unmasked client frames (RFC 6455 compliance checks).
+  - Heartbeat starvation and silence windows.
+  - Abnormal close codes (`1006`, protocol errors) and downstream ACK drift.
 
 ---
 
@@ -120,7 +121,7 @@ flowchart TD
             DelayAction["Latency Buffer (ms delay + Jitter)"]
             DropAction["Frame Dropper (Regex & Opcode Match)"]
             CorruptAction["Payload Corrupter (Bit-flip Mutator)"]
-            ZombieAction["Silent TCP Zombie (Half-Open Simulator)"]
+            ZombieAction["Silent Blackhole (No Close Frame)"]
             HeartbeatAction["Heartbeat Saboteur (Ping/Pong Drop)"]
         end
         
@@ -158,11 +159,11 @@ flowchart TD
 
 ## Tech Stack
 
-- **Proxy Engine:** Python `asyncio` low-level socket streaming (raw RFC 6455 byte frame parsing and mask manipulation).
-- **Control Plane API:** FastAPI (Uvicorn), Pydantic schemas, Server-Sent Events (SSE).
-- **Intelligence Layer:** LangGraph / LangChain for automated stream diagnostics and anomaly detection.
-- **Frontend Dashboard:** Next.js (React 19 / App Router), Tailwind CSS, Lucide icons, Virtualized frame lists.
-- **Storage:** In-memory circular ring buffer + SQLite WAL for persistent session playback.
+- **Proxy Engine:** Python `asyncio` low-level `ws://` TCP socket streaming (raw RFC 6455 byte frame parsing and mask manipulation).
+- **Control Plane API:** FastAPI (Uvicorn), Pydantic schemas, Server-Sent Events (SSE), zero-auth workspace isolation.
+- **Diagnostics:** Built-in heuristic scanner evaluating protocol violations, close codes, and latency drift.
+- **Frontend Dashboard:** Next.js 15 (React 19 / App Router / `pnpm`), Tailwind CSS, `@tanstack/react-virtual` frame grid, and 16-byte Hex Dump.
+- **Storage:** In-memory circular ring buffer + PostgreSQL 16 (via SQLAlchemy async batch spooler) for persistent session playback and JSON/CSV export.
 
 ---
 
@@ -184,7 +185,7 @@ cp .env.example .env
 | `MAX_FRAME_SIZE` | `16777216` (16 MB) | RFC 6455 max payload limit before 1009 drop |
 | `MAX_HANDSHAKE_SIZE`| `65536` (64 KB) | HTTP upgrade header limit before 431 drop |
 | `MAX_DELAY_QUEUE_SIZE` | `500` | Watermark for delay buffer before applying TCP backpressure |
-| `RECORD_ALL_SESSIONS` | `False` | Persist all sessions and frames to PostgreSQL |
+| `RECORD_ALL_SESSIONS` | `True` | Persist all sessions and frames to PostgreSQL |
 | `SPOOLER_BATCH_SIZE` | `100` | Bulk batch size for frame database commits |
 | `SPOOLER_FLUSH_INTERVAL_MS` | `250` | Maximum ms interval before flushing frame queue |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Target backend URL for Next.js control plane |
