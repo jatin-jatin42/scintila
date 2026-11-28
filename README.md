@@ -2,7 +2,6 @@
 
 **The L7 WebSocket & GraphQL Subscription Chaos Proxy & Observability Engine**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Protocol](https://img.shields.io/badge/Protocol-RFC%206455%20(WebSocket)-success)](https://datatracker.ietf.org/doc/html/rfc6455)
 [![Stack](https://img.shields.io/badge/Stack-Python%20%7C%20FastAPI%20%7C%20Next.js-informational)](#tech-stack)
 
@@ -311,4 +310,4 @@ scintila/
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under Me :)
